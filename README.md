@@ -7,15 +7,7 @@ application code** that ships.
 Skills are instructions, not executables. They teach an assistant how the API is meant to be used, so
 it writes a correct call the first time instead of burning credits discovering the shape by trial.
 
-## Install
-
-```bash
-npx skills add CryptoAPIs-io/cryptoapis-skills -y -g
-```
-
-Or copy a skill directory into your agent's skills folder (for Claude Code, `~/.claude/skills/`).
-
-## Which skill
+## Decision tree
 
 Two questions:
 
@@ -30,25 +22,80 @@ flowchart TD
     Q2 -->|"Only MCP wired in,<br/>no CLI"| MCP["<b>cryptoapis-mcp</b><br/>60 tools, hosted or local"]
 ```
 
-| Skill | For | Needs |
-| --- | --- | --- |
-| [`cryptoapis-cli`](skills/cryptoapis-cli/) | one-off queries, checking state, local automation | `@cryptoapis-io/cli` + API key |
-| [`cryptoapis-mcp`](skills/cryptoapis-mcp/) | the same work through MCP tool calls | an MCP client + API key |
-| [`cryptoapis-api`](skills/cryptoapis-api/) | servers, workers, dApps, scripts | API key |
+### 1. Live agent work, or app code?
 
-The CLI is preferred over MCP for live work: it validates the action and blockchain before spending a
-request, and reports credit cost on every response.
+**Live work** — a one-off balance check, inspecting a transaction, estimating a fee, local
+automation. The result is for the user or the agent's own reasoning, and nothing ships.
+
+**App code** — a server, worker, dApp, script or scheduled job that runs outside this session. Use
+`cryptoapis-api` and call the REST API directly; never shell out to the CLI from shipped code.
+
+### 2. For live work, route on what is installed
+
+The CLI is **preferred over MCP**: it validates the action and blockchain before spending a request,
+and reports `creditsConsumed` on every response. Reach for MCP when the client is HTTP-only (n8n, a
+custom agent) or when no local binary can run.
+
+## Skills
+
+### `skills/cryptoapis-cli`
+
+Live agent skill for `@cryptoapis-io/cli`. Maps 47 commands across 19 blockchains to
+`cryptoapis <command> <action>` invocations with JSON on stdout.
+
+- **Auth**: `CRYPTOAPIS_API_KEY` for blockchain commands; a separate CLI token for account commands
+- **Setup**: `npm i -g @cryptoapis-io/cli`, then `export CRYPTOAPIS_API_KEY=<key>`
+- **Entry point**: [`skills/cryptoapis-cli/SKILL.md`](skills/cryptoapis-cli/SKILL.md)
+
+### `skills/cryptoapis-mcp`
+
+Live agent skill for the Crypto APIs MCP servers — the hosted HTTP server at
+`https://ai.cryptoapis.io/mcp`, or per-domain packages installed locally. 60 tools across 14 domains.
+
+- **Auth**: `x-api-key` header on every request (hosted), or `--api-key` (local)
+- **Setup**: `claude mcp add --transport http cryptoapis https://ai.cryptoapis.io/mcp --header "x-api-key: $CRYPTOAPIS_API_KEY"`
+- **Entry point**: [`skills/cryptoapis-mcp/SKILL.md`](skills/cryptoapis-mcp/SKILL.md)
+
+### `skills/cryptoapis-api`
+
+App-integration skill for wiring Crypto APIs into code that ships, against `rest.cryptoapis.io`.
+Covers the response envelope, chain-family path shape, data tiers, webhooks, credits and the error
+codes worth handling distinctly.
+
+- **Auth**: `x-api-key` header
+- **Setup**: create a key at [app.cryptoapis.io/api-keys](https://app.cryptoapis.io/api-keys)
+- **Entry point**: [`skills/cryptoapis-api/SKILL.md`](skills/cryptoapis-api/SKILL.md)
+
+## Installation
+
+### Install the CLI directly (recommended for live agent work)
+
+```bash
+npm i -g @cryptoapis-io/cli
+export CRYPTOAPIS_API_KEY=<key>
+```
+
+### Install the skills bundle
+
+```bash
+npx skills add CryptoAPIs-io/cryptoapis-skills -y -g
+```
+
+Or copy a skill directory into your agent's skills folder — for Claude Code, `~/.claude/skills/`.
+
+Each skill is self-contained: `SKILL.md` plus `LICENSE.txt`.
 
 ## What they cover
 
-19 blockchains across EVM, UTXO, Solana, XRP, Tron, Tezos and Kaspa families — balances and history,
-transactions and blocks, fee estimation, unsigned transaction building, broadcast, HD wallets/xPubs,
-webhooks, AML screening and market data.
+19 blockchains across the EVM, UTXO, Solana, XRP, Tron, Tezos and Kaspa families — balances and
+history, transactions and blocks, fee estimation, unsigned transaction building, broadcast, HD
+wallets/xPubs, webhooks, AML screening and market data.
 
 ## Two things every skill repeats, because they cause the most wasted calls
 
 **Signing is deliberately excluded.** Private keys are never sent to the API and never passed on a
-command line. Prepare the transaction, sign it locally with
+command line, where argv is visible in shell history, `ps` output and CI logs. Prepare the
+transaction, sign it locally with
 [`@cryptoapis-io/offline-signer`](https://www.npmjs.com/package/@cryptoapis-io/offline-signer), then
 broadcast:
 
@@ -62,10 +109,21 @@ returns an error, not an empty result.
 
 ## Source of truth
 
-[`developers.cryptoapis.io/openapi.json`](https://developers.cryptoapis.io/openapi.json) — 143 paths,
-47 tags. These skills cover the shape, the routing and the traps; the spec covers every parameter and
-response. Generate a client from it rather than hand-writing paths.
+[`developers.cryptoapis.io/openapi.json`](https://developers.cryptoapis.io/openapi.json) — 143 paths
+across 47 tags, currently version `2024-12-12`. These skills cover the shape, the routing and the
+traps; the spec covers every parameter and response. Generate a client from it rather than
+hand-writing paths.
+
+## Official links
+
+- [Developer docs](https://developers.cryptoapis.io/)
+- [OpenAPI specification](https://developers.cryptoapis.io/openapi.json)
+- [Create a free API key](https://app.cryptoapis.io/api-keys)
+- [Crypto APIs CLI on npm](https://www.npmjs.com/package/@cryptoapis-io/cli)
+- [MCP servers on npm](https://www.npmjs.com/package/@cryptoapis-io/mcp)
+- [Hosted MCP server](https://ai.cryptoapis.io/mcp)
+- [Offline signer](https://www.npmjs.com/package/@cryptoapis-io/offline-signer)
 
 ## License
 
-MIT
+MIT — see [LICENSE](LICENSE).
