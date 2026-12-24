@@ -19,7 +19,7 @@ flowchart TD
     Q1 -->|"App code<br/>that ships and runs<br/>outside this session"| API["<b>cryptoapis-api</b><br/>REST + API key"]
 
     Q2 -->|"CLI installed<br/>(or installable)"| CLI["<b>cryptoapis-cli</b><br/>preferred for live work"]
-    Q2 -->|"Only MCP wired in,<br/>no CLI"| MCP["<b>cryptoapis-mcp</b><br/>60 tools, hosted or local"]
+    Q2 -->|"Only MCP wired in,<br/>no CLI"| MCP["<b>cryptoapis-mcp</b><br/>hosted or local"]
 ```
 
 ### 1. Live agent work, or app code?
@@ -33,8 +33,8 @@ automation. The result is for the user or the agent's own reasoning, and nothing
 ### 2. For live work, route on what is installed
 
 The CLI is **preferred over MCP**: it validates the action and blockchain before spending a request,
-and reports `creditsConsumed` on every response. Reach for MCP when the client is HTTP-only (n8n, a
-custom agent) or when no local binary can run.
+and reports the cost on every response (credits, for both the Blockchain API and AML). Reach for
+MCP when the client is HTTP-only (n8n, a custom agent) or when no local binary can run.
 
 ## Skills
 
@@ -50,7 +50,8 @@ Live agent skill for `@cryptoapis-io/cli`. Maps 47 commands across 19 blockchain
 ### `skills/cryptoapis-mcp`
 
 Live agent skill for the Crypto APIs MCP servers — the hosted HTTP server at
-`https://ai.cryptoapis.io/mcp`, or per-domain packages installed locally. 60 tools across 14 domains.
+`https://ai.cryptoapis.io/mcp`, or per-domain packages installed locally. Covers 14 domains, including
+AML screening and the `kyt` tool (transfer and withdrawal checks, source-of-funds traces).
 
 - **Auth**: `x-api-key` header on every request (hosted), or `--api-key` (local)
 - **Setup**: `claude mcp add --transport http cryptoapis https://ai.cryptoapis.io/mcp --header "x-api-key: $CRYPTOAPIS_API_KEY"`
@@ -58,9 +59,10 @@ Live agent skill for the Crypto APIs MCP servers — the hosted HTTP server at
 
 ### `skills/cryptoapis-api`
 
-App-integration skill for wiring Crypto APIs into code that ships, against `rest.cryptoapis.io`.
-Covers the response envelope, chain-family path shape, data tiers, webhooks, credits and the error
-codes worth handling distinctly.
+App-integration skill for wiring Crypto APIs into code that ships, against `rest.cryptoapis.io` and
+`aml.cryptoapis.io`. Covers the response envelope, chain-family path shape, data tiers, webhooks,
+credits, AML checks, KYT (transfer and withdrawal checks, source-of-funds traces), and the error codes
+worth handling distinctly.
 
 - **Auth**: `x-api-key` header
 - **Setup**: create a key at [app.cryptoapis.io/api-keys](https://app.cryptoapis.io/api-keys)
@@ -89,7 +91,9 @@ Each skill is self-contained: `SKILL.md` plus `LICENSE.txt`.
 
 19 blockchains across the EVM, UTXO, Solana, XRP, Tron, Tezos and Kaspa families — balances and
 history, transactions and blocks, fee estimation, unsigned transaction building, broadcast, HD
-wallets/xPubs, webhooks, AML screening and market data.
+wallets/xPubs, webhooks and market data, billed in credits — plus, on its own host
+`https://aml.cryptoapis.io` and billed in checks, AML address and transaction risk screening and KYT
+(transfer and withdrawal checks, source-of-funds traces, rules, alerts, a webhook, customers).
 
 ## Two things every skill repeats, because they cause the most wasted calls
 
@@ -109,10 +113,10 @@ returns an error, not an empty result.
 
 ## Source of truth
 
-[`developers.cryptoapis.io/openapi.json`](https://developers.cryptoapis.io/openapi.json) — 143 paths
-across 47 tags, currently version `2024-12-12`. These skills cover the shape, the routing and the
-traps; the spec covers every parameter and response. Generate a client from it rather than
-hand-writing paths.
+[`developers.cryptoapis.io/openapi.json`](https://developers.cryptoapis.io/openapi.json) — 141
+Blockchain API paths across 49 tags, plus the AML and KYT paths on the separate `aml.cryptoapis.io`
+host, currently version `2024-12-12`. These skills cover the shape, the routing and the traps; the
+spec covers every parameter and response. Generate a client from it rather than hand-writing paths.
 
 ## Official links
 

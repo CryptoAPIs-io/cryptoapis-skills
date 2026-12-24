@@ -129,11 +129,13 @@ Fee commands are per chain family — EVM, UTXO, Solana, Tezos and XRP each have
 ### AML screening
 
 ```bash
-cryptoapis aml verify-address --blockchain ethereum --network mainnet --address 0x...
-cryptoapis aml screen-transaction --blockchain ethereum --network mainnet --transaction-id 0x...
+cryptoapis aml verify-address --address 0x...
+cryptoapis aml screen-transaction --blockchain ethereum --transaction-hash 0x...
 ```
 
-**AML costs materially more credits than other endpoints.** Check the manifest before running it in a loop.
+`verify-address` takes **only** `--address` — no `--blockchain` or `--network`. `screen-transaction` takes `--blockchain` and `--transaction-hash`. **AML costs materially more credits than other endpoints**: `verify-address` costs 200,000 credits and `screen-transaction` costs 500,000 credits per call (per the 0.1.1 manifest) — check the manifest before running either in a loop.
+
+**KYT (transfer checks, withdrawal checks, source-of-funds traces) is not in the CLI.** Use the `cryptoapis-api` skill for the REST endpoints, or the `cryptoapis-mcp` skill's `kyt` tool.
 
 ### Market data
 

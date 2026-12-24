@@ -1,6 +1,6 @@
 ---
 name: cryptoapis-mcp
-description: Use Crypto APIs through MCP tool calls — blockchain data, transactions, fees, AML screening, HD wallets, market data and transaction signing across 19 blockchains. Use when an MCP client (Claude Code, Claude Desktop, Cursor, n8n) is wired to a Crypto APIs MCP server, or when the client can reach the hosted server at https://ai.cryptoapis.io/mcp. For terminal work where the CLI is installed, `cryptoapis-cli` is preferred. For wiring Crypto APIs into application code that ships, use `cryptoapis-api`.
+description: Use Crypto APIs through MCP tool calls — blockchain data, transactions, fees, AML screening, the `kyt` tool (hosted name `aml__kyt`; transfer and withdrawal checks, source-of-funds traces — 2 checks for check-transfer and check-withdrawal-attempt, 5 for get-source-of-funds, all other actions free), HD wallets, market data and transaction signing across 19 blockchains. Use when an MCP client (Claude Code, Claude Desktop, Cursor, n8n) is wired to a Crypto APIs MCP server, or when the client can reach the hosted server at https://ai.cryptoapis.io/mcp. For terminal work where the CLI is installed, `cryptoapis-cli` is preferred. For wiring Crypto APIs into application code that ships, use `cryptoapis-api`.
 license: MIT
 compatibility: Requires an MCP-compatible client and a Crypto APIs API key. The hosted server needs network access only; local servers need Node.js >= 20.
 metadata:
@@ -9,7 +9,7 @@ metadata:
 ---
 # Crypto APIs MCP
 
-**60 tools** across 14 domains, reachable either from a hosted HTTP server or as locally-installed packages.
+Tools across 14 domains, reachable either from a hosted HTTP server or as locally-installed packages.
 
 ## When to use this skill
 
@@ -18,7 +18,7 @@ Use `cryptoapis-mcp` when:
 - MCP is already wired into the client, **and** the Crypto APIs CLI is not installed, or
 - The client is HTTP-only (n8n, a custom agent) and cannot run a local binary
 
-Tool calls return structured results directly to the model, with no shell parsing in between. That is the advantage over the CLI; the disadvantage is that per-call credit cost is less visible, so read **Cost** below.
+Tool calls return structured results directly to the model, with no shell parsing in between. That is the advantage over the CLI; the disadvantage is that per-call cost (credits, or checks for AML) is less visible, so read **Cost** below.
 
 ## When to use a different skill
 
@@ -62,7 +62,7 @@ Or install the meta-package for all of them:
 npm install @cryptoapis-io/mcp
 ```
 
-Local servers are worth it when the client should expose a **narrow** tool surface — 60 tools is a lot of context to hand a model that only needs balances.
+Local servers are worth it when the client should expose a **narrow** tool surface — loading every domain is a lot of context to hand a model that only needs balances.
 
 ## The tool domains
 
@@ -77,7 +77,7 @@ Local servers are worth it when the client should expose a **narrow** tool surfa
 | `broadcast` | submit a signed transaction |
 | `hd_wallet` | xPub/yPub/zPub derivation, addresses, UTXOs |
 | `blockchain_events` | webhook subscriptions |
-| `aml` | address and transaction risk screening |
+| `aml` | address and transaction risk screening (`aml` tool), and Know Your Transaction — transfer and withdrawal checks, source-of-funds traces, rules, alerts, webhook, customers (`kyt` tool, hosted name `aml__kyt`; check-transfer and check-withdrawal-attempt 2 checks, get-source-of-funds 5, all other actions free) — both ship in `@cryptoapis-io/mcp-aml` (0.5.0+), call `https://aml.cryptoapis.io`, billed in checks, not credits |
 | `contracts` | token contract details |
 | `market_data` | exchange rates, asset metadata |
 | `simulate` | dry-run an EVM transaction without broadcasting |
@@ -109,9 +109,11 @@ prepare (MCP) → sign locally (@cryptoapis-io/offline-signer) → broadcast (MC
 
 ## Cost
 
-Every underlying endpoint consumes credits, and the cost varies sharply — AML screening costs materially more than a balance lookup, and per-chain costs differ within the same action.
+Every underlying Blockchain API endpoint consumes credits, and the cost varies sharply by chain and action. The `aml` and `kyt` tools are billed separately, in **checks** from the AML host (`CRYPTOAPIS_AML_BASE_URL` overrides the default `https://aml.cryptoapis.io`) — not credits.
 
-Because MCP tool results do not always surface the credit figure as prominently as the CLI does, **check `system_info` credits before running any tool in a loop**, and confirm the volume with the user first.
+The `kyt` tool's 23 actions are `list-risk-categories`, `check-transfer`, `get-transfer`, `list-transfers`, `check-withdrawal-attempt`, `get-withdrawal-attempt`, `list-withdrawal-attempts`, `get-source-of-funds`, `get-source-of-funds-result`, `list-rules`, `create-rule`, `update-rule`, `delete-rule`, `list-alerts`, `get-alert`, `update-alert`, `create-webhook`, `get-webhook`, `update-webhook`, `delete-webhook`, `get-customer`, `list-customers` and `delete-customer-data`. Of these, `check-transfer` and `check-withdrawal-attempt` each cost 2 checks per call, `get-source-of-funds` (the source-of-funds trace) costs 5 checks per call, and the other 20 actions (reading back a transfer/withdrawal attempt, rules, alerts, the webhook, customers) are free. An alert raised during a check is included in that check; an alert raised later costs 1 check when it is sent to the webhook.
+
+Because MCP tool results do not always surface the credit figure as prominently as the CLI does, **check `system_info` credits, or for the `aml`/`kyt` tools the checks per action in their description, before running either in a loop**, and confirm the volume with the user first.
 
 ## Troubleshooting
 
